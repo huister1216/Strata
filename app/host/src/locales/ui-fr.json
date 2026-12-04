@@ -47,5 +47,7 @@
  "ui46": "Ignorer cette question et laisser l’assistant continuer",
  "ui47": "Passage en cours…",
  "ui48": "Envoi en cours…",
- "ui49": "Répondez à la question ci-dessus pour continuer…"
+ "ui49": "Répondez à la question ci-dessus pour continuer…",
+ "ui50": "Le FP16 est exact et utilise plus de mémoire que le FP8 pour la mémoire de conversation.",
+ "ui51": "Le FP8 est en 8 bits : la moitié de la mémoire du FP16, le format habituel de ce modèle."
 }

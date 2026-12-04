@@ -42,7 +42,8 @@ test('the catalog lists Hy4-Flash as a group of its own with SQ-128 first, no KV
   assert.deepEqual(hy4.sizes.map(s => s.model), ['SQ-128', 'SQ-64']);
   assert.equal(hy4.sizes[0].sourceFamily, 'hy4-flash');
   assert.equal(hy4.images, true, 'images are on by default (owner, 2026-11-19)');
-  assert.equal(catalog.hasKvChoice('hy4-flash'), false);
+  assert.equal(catalog.hasKvChoice('hy4-flash'), true, '#3303: strata-hy4 takes --kv q8 (its INT8 MLA cache)');
+  assert.deepEqual(catalog.kvChoices('hy4-flash'), ['int8', 'fp16']);
   assert.equal(catalog.hasKvChoice('qwen3.8'), true, 'the Qwen3.8 group keeps its select');
   assert.equal(groups.find(g => g.family === 'qwen3.8').sizes.length, 1, 'the Qwen group is unchanged');
 });

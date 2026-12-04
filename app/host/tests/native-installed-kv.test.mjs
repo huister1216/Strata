@@ -74,9 +74,16 @@ test('absent, malformed or unknown saved KV stays absent without aliases or a de
 
 test('ordinary KV metadata requires a matching Qwen3.8 catalog family',async()=>{
  for(const family of ['qwen','swift','coder','unsloth','gyro'])assert.equal((await installedKv({args:['--kv','k8v4']},{family})).kv,'k8v4');
- for(const family of ['qwen36','deepseek41','nvfp4','unknown'])assert.equal(Object.hasOwn(await installedKv({args:['--kv','k8v4']},{family}),'kv'),false);
+ for(const family of ['deepseek41','nvfp4','unknown'])assert.equal(Object.hasOwn(await installedKv({args:['--kv','k8v4']},{family}),'kv'),false);
+ /* #3303: the own-path and native engines save their --kv too; the engine words read as the formats the Models screen offers. */
+ assert.equal((await installedKv({args:['--kv','int8']},{family:'qwen36'})).kv,'int8');
+ assert.equal((await installedKv({args:['--kv','fp4']},{family:'ornith'})).kv,'q4_0');
+ assert.equal((await installedKv({args:['--kv','q8']},{family:'hy4-flash'})).kv,'int8');
+ assert.equal((await installedKv({args:['--kv','fp8']},{family:'inkling-2-mini'})).kv,'fp8');
+ assert.equal(Object.hasOwn(await installedKv({args:['--kv','k8v4']},{family:'qwen36'}),'kv'),false,'the q36 engine parses no k8v4');
  assert.equal(Object.hasOwn(await installedKv({args:['--kv','k8v4']},{listed:false}),'kv'),false);
- for(const arch of ['qwen35moe','deepseek41'])assert.equal(Object.hasOwn(await installedKv({arch,args:['--kv','k8v4']}),'kv'),false);
+ for(const arch of ['deepseek41'])assert.equal(Object.hasOwn(await installedKv({arch,args:['--kv','k8v4']}),'kv'),false);
+ assert.equal((await installedKv({arch:'qwen35moe',args:['--kv','int8']},{family:'qwen36'})).kv,'int8','a native qwen3.6 config keeps its --kv');
 });
 
 test('source-checkout metadata keeps the installer-provided KV value',async()=>{

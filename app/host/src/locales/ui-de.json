@@ -47,5 +47,7 @@
  "ui46": "Diese Frage überspringen und den Assistenten fortfahren lassen",
  "ui47": "Wird übersprungen…",
  "ui48": "Wird gesendet…",
- "ui49": "Beantworten Sie die Frage oben, um fortzufahren…"
+ "ui49": "Beantworten Sie die Frage oben, um fortzufahren…",
+ "ui50": "FP16 ist exakt und braucht für den Gesprächsspeicher mehr Speicher als FP8.",
+ "ui51": "FP8 ist 8 Bit: halb so viel Speicher wie FP16, das übliche Format für dieses Modell."
 }

@@ -47,10 +47,11 @@ test('an older Control without Ornith: Qwen3.6 keeps its own sizes with UD-Q4_K_
   assert.equal(groups[1].sizes[0].id, 'qwen36-ud-q4_k_xl');
 });
 
-test('both qwen3.6 and ornith have no KV-format choice', () => {
+test('qwen3.6 and ornith now have the KV-format choice (#3303: strata-q36 parses --kv int8|q4_0)', () => {
   const groups = catalog.nativeCatalogModels(FAMILIES);
-  assert.equal(catalog.hasKvChoice(groups[1].family), false);
-  assert.equal(catalog.hasKvChoice('ornith'), false);
+  assert.equal(catalog.hasKvChoice(groups[1].family), true);
+  assert.equal(catalog.hasKvChoice('ornith'), true);
+  assert.deepEqual(catalog.kvChoices('ornith'), ['int8', 'q4_0']);
   assert.equal(catalog.hasKvChoice(groups[0].family), true);
 });
 

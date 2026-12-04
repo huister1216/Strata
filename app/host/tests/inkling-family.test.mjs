@@ -73,7 +73,8 @@ test('catalog exposes Inkling-2-Mini as its own group with default-on Vision and
   assert.ok(ink, 'Inkling-2-Mini group exists');
   assert.deepEqual(ink.sizes.map(s => s.model), ['SQ-20', 'SQ-15', 'SQ-10']);
   assert.equal(ink.images, true);
-  assert.equal(catalog.hasKvChoice('inkling-2-mini'), false);
+  assert.equal(catalog.hasKvChoice('inkling-2-mini'), true, '#3303: strata-inkling takes --kv fp16|fp8');
+  assert.deepEqual(catalog.kvChoices('inkling-2-mini'), ['fp16', 'fp8']);
   assert.equal(catalog.PICTURE_FETCH_FAMILIES.includes('inkling-2-mini'), true);
   assert.equal(catalog.fetchesPictures({ sourceFamily: 'inkling-2-mini' }, true), true);
   assert.equal(names.nativeShortName('inkling-2-mini-sq-20'), 'Inkling-2-Mini SQ-20');

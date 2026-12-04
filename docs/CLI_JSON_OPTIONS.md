@@ -120,7 +120,7 @@ The same flag, different doors per family:
 
 | | `qwen4exp` families | `qwen36` / `ornith` | `hy4-flash` | `inkling-2-mini` |
 |---|---|---|---|---|
-| `--kv` | `int8` (default), `q4_0`; `fp16` is the engine's default and is written only when asked or under 8192 tokens (`setup.py:222-226`) | `int8` (default), `fp16` | `fp16` default; `fp8` (`serve/hy4_kind.py` `KV_FORMATS`) | `fp16`, `fp8`; CUDA also `k8v8`, `k8v4`; on HIP/Metal/SYCL those clamp to `fp8` (`setup.py:11292-11296`, `settings.py:40-73`) |
+| `--kv` | `int8` (default), `q4_0`; `fp16` is the engine's default and is written only when asked or under 8192 tokens (`setup.py:222-226`) | `fp32` is the engine's default and is left unwritten; `fp16`; `fp8`/`int8`; `fp4`/`q4_0` (rotated) (`setup.py:10181`, `10266`) | `fp16` default (written only when asked); `int8` goes in as `q8`, the 8-bit MLA cache; there is no 4-bit cache for it (`setup.py:10182`, `11244`) | `fp16`, `fp8`; CUDA also `k8v8`, `k8v4`; the Qwen words map over (`int8`=`k8v8`, `q4_0`=`k8v4`); on HIP/Metal/SYCL those clamp to `fp8` (`setup.py:12025-12030`, `settings.py:40-73`) |
 | `--parallel` | 16 on NVIDIA/AMD, 8 elsewhere (the engine keeps that many); 1 with the DFlash2 drafter | fit to the card | exactly 1 | 1 to 64 (its default) |
 | `--drafting` | `auto`, `mtp`, `dflash2`, `off` | the file's own MTP block (`--mtp 2`) | `dfly2` default; `off`; `dfly` with `--dfly-model` | DFlash 2 only, `dflash2`/`off` (`strata_control/inkling_family.py:41`) |
 | `--context` | up to 512k; rope scaling starts past the trained 262144 | per the file | per build (`hy4_fit.py`) | up to 1,048,576 |

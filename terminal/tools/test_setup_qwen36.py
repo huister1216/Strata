@@ -160,10 +160,10 @@ class InstallOwnPath(unittest.TestCase):
         self.assertEqual(self.cfg["gpu"], [1, 0])
         a = self.cfg["args"]
         self.assertEqual(a[a.index("--peer-device") + 1], "1")
-        # one card, or a Flash-Next --kv: neither is written
+        # one card: no --peer-device. A Qwen --kv reaches the q36 engine too (#3303): int8 is its fp8/int8 cache.
         rc, out = self.install(model="UD-Q4_K_XL", vision="no", kv="int8")
         self.assertNotIn("--peer-device", self.cfg["args"])
-        self.assertNotIn("--kv", self.cfg["args"])
+        self.assertEqual(self.cfg["args"][self.cfg["args"].index("--kv") + 1], "int8")
         rc, out = self.install(model="UD-Q4_K_XL", vision="no", multi=[0, 1, 2])   # three cards: one card, said
         self.assertNotIn("--peer-device", self.cfg["args"])
         self.assertIn("runs on one GPU", out)

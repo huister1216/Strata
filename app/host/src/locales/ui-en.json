@@ -47,5 +47,7 @@
  "ui46": "Skip this question and let the assistant continue",
  "ui47": "Skipping…",
  "ui48": "Sending…",
- "ui49": "Answer the question above to continue…"
+ "ui49": "Answer the question above to continue…",
+ "ui50": "FP16 is exact and uses more memory for the conversation cache than FP8.",
+ "ui51": "FP8 is 8-bit: half the memory of FP16, the usual format for this model."
 }

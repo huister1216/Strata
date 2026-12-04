@@ -1,6 +1,6 @@
-// #5919 (owner's decision, 11-16): Qwen3.6-35B-A3B has no KV-format choice (its engine path ignores --kv, #3303; setup records kv None
-// for it), so the Models screen's "Context memory" select is not shown for it; it showed INT8 whatever was picked. The Qwen3.8-Flash-Next
-// family keeps the select, unchanged, and its saved --kv still comes back to the page and goes to setup.
+// #5919 / #3303 (owner's decision, 12-03): every model's engine path now takes --kv, so the Models screen's "Context memory" select is shown for all of them
+// except Ling-3.2-Air (strata-ling32 parses no --kv). Each family offers only the formats its engine parses, in words setup maps to the engine's own
+// (setup.py Q36_/HY4_/INKLING_KV_FORMATS): Qwen3.6 INT8 and Q4, Hy4-Flash INT8 and FP16, Inkling-2-Mini FP8 and FP16, the Qwen3.8-Flash-Next groups INT8, Q4 and K8/V4.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -19,24 +19,43 @@ const FAMILIES = [
   { family: 'qwen36', title: 'Qwen3.6-35B-A3B', images: true, sizes: [size('qwen36-ud-q4_k_xl')] },
 ];
 
-test('the KV choice applies to the Qwen3.8-Flash-Next group (Swift included), not to Qwen3.6', () => {
+test('every family but Ling-3.2-Air has the KV choice', () => {
   const groups = catalog.nativeCatalogModels(FAMILIES);
   const of = id => groups.find(g => g.sizes.some(s => s.id === id))?.family;
   assert.equal(catalog.hasKvChoice(of('iq3_s')), true);
   assert.equal(catalog.hasKvChoice(of('swift-iq3_xxs')), true, 'Swift 1.5 (#5919 reporter) keeps the select');
-  assert.equal(catalog.hasKvChoice(of('qwen36-ud-q4_k_xl')), false);
+  assert.equal(catalog.hasKvChoice(of('qwen36-ud-q4_k_xl')), true, '#3303: strata-q36 parses --kv int8|q4_0 now');
+  assert.equal(catalog.hasKvChoice('hy4-flash'), true, 'strata-hy4 takes --kv q8');
+  assert.equal(catalog.hasKvChoice('inkling-2-mini'), true, 'strata-inkling takes --kv fp8');
+  assert.equal(catalog.hasKvChoice('ling-3.2-air'), false, 'strata-ling32 parses no --kv at all');
   assert.equal(catalog.hasKvChoice(undefined), true, 'nothing selected yet: the page as before');
   assert.equal(catalog.hasKvChoice('some-feed-family'), true, 'feed families keep the choice they had');
 });
 
-test('the select is drawn only where the choice applies, and is the same select as before', () => {
-  assert.match(screen, /\{tr\(hasKvChoice\(selectedFamily\?\.family\) \? <label className="input-field"><span>\{tr\("Context memory"\)\}<\/span><Select ariaLabel=\{tr\("Native KV format"\)\} value=\{kv\} options=\{KV_CHOICES\.map\(c => \(\{ value: c\.value, label: c\.label, title: c\.hint \}\)\)\} onChange=\{setKv\}\/>/);
-  assert.equal(screen.split('ariaLabel={tr("Native KV format")}').length, 2, 'one KV select');
+test('each family offers only the formats its engine parses', () => {
+  assert.deepEqual(catalog.kvChoices('qwen'), ['int8', 'q4_0', 'k8v4']);
+  assert.deepEqual(catalog.kvChoices('qwen36'), ['int8', 'q4_0', 'k8v4'], 'an unknown group keeps the Flash-Next formats');
+  assert.deepEqual(catalog.kvChoices('qwen3.6'), ['int8', 'q4_0']);
+  assert.deepEqual(catalog.kvChoices('hy4-flash'), ['int8', 'fp16'], 'no 4-bit MLA cache exists');
+  assert.deepEqual(catalog.kvChoices('inkling-2-mini'), ['fp16', 'fp8'], 'the int caches are CUDA-only; the app offers what every card takes');
 });
 
-test('a saved --kv of a Qwen3.8 model still comes back to the page and goes to setup', () => {
+test('the select is drawn once, from the family list, and a carried-over choice snaps', () => {
+  assert.match(screen, /<Select ariaLabel=\{tr\("Native KV format"\)\} value=\{kv\} options=\{kvOptions\.map\(/);
+  assert.equal(screen.split('ariaLabel={tr("Native KV format")}').length, 2, 'one KV select');
+  assert.match(screen, /const kvOptions = kvListFor\(selectedFamily\?\.family\)/);
+  assert.match(screen, /if \(hasKvChoice\(selectedFamily\?\.family\) && kvOptions\.length && !kvOptions\.some\(c => c\.value === kv\)\) setKv\(kvOptions\[0\]\.value\)/);
+});
+
+test('a saved --kv of any family comes back normalized and goes to setup', () => {
   assert.match(screen, /setKv\(installed\.kv \?\? 'int8'\);/, 'the saved format is shown when the model opens');
   assert.match(screen, /const values = useMemo\(\(\) => \(\{[^}]*\bkv,/, 'the chosen format goes to the plan / setup');
-  const control = read('../../../terminal/tools/strata_mcp.py');
-  assert.match(control, /"kv": val\("--kv"\)/, 'the installed model reports the --kv of its run config');
+  const control = read('../server/native-control.mjs');
+  const savedKv = control.match(/function savedKv\(config,model,catalog\)\{[\s\S]*?\n\}/)[0];
+  assert.match(savedKv, /'hy4-flash','inkling-2-mini'/, 'the special families read their saved --kv back too');
+  assert.match(savedKv, /'q8':'int8','k8v8':'int8'/, 'the engine words read as the formats the screen offers');
+  const installArgs = control.match(/function installArgs\(args,confirm\)\{[\s\S]*?\n\}/)[0];
+  assert.match(installArgs, /ling\)\{[\s\S]*?kv:undefined/, 'Ling-3.2-Air never gets a --kv it does not parse');
+  const mcp = read('../../../terminal/tools/strata_mcp.py');
+  assert.match(mcp, /"kv": val\("--kv"\)/, 'the installed model reports the --kv of its run config');
 });

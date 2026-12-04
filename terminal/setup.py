@@ -8077,7 +8077,8 @@ def choices_from_config(cfg_path: Path) -> dict:
         ctx_flag = "--context" if (cfg.get("arch") == "hy4-flash" and "--context" in a) else ("--max-context" if "--max-context" in a else "--ctx")        # the Hy4-Flash GGUF engine's own spelling; Ling-3.2-Air's engine calls it --ctx
         ctx = a[a.index(ctx_flag) + 1] if ctx_flag in a and a.index(ctx_flag) + 1 < len(a) else None
         vis = cfg.get("vision")
-        return {"family": own, "model": size, "context": int(ctx) if ctx and ctx.isdigit() else None, "kv": None,
+        kv_at = a.index("--kv") + 1 if "--kv" in a and a.index("--kv") + 1 < len(a) else -1
+        return {"family": own, "model": size, "context": int(ctx) if ctx and ctx.isdigit() else None, "kv": a[kv_at] if kv_at >= 0 else None,
                 "vision": ("yes" if ("--vision" in a or "--vision-shard" in a) else "none") if (d.get("hy4") or d.get("inkling") or d.get("ling32")) else (("gpu" if vis.get("gpu") else "cpu") if isinstance(vis, dict) else "none"),
                 "esp": "off", "host": cfg.get("host"), "api_key": cfg.get("api_key"),
                 "port": cfg.get("port"), "gpu": cfg.get("gpu"), "layer_split": None,
@@ -10174,6 +10175,14 @@ def own_path_gguf_in(folder: Path) -> Path | None:
     return found[0] if len(found) == 1 else None
 
 
+# The K/V cache formats each engine path takes, keyed by the words the person may pass to --kv; the value is what goes into the run config.
+# strata-q36 (Qwen3.6 / Ornith) parses fp32/fp16/fp8|int8/fp4|q4_0 itself; strata-hy4 takes fp16 or q8 (its INT8 MLA cache, 656 B per slot instead of 1152);
+# strata-inkling takes fp16/fp8 plus the K8/V8 and K8/V4 int caches (CUDA; the other backends fall back to fp8 below). A None value keeps the engine's own default.
+Q36_KV_FORMATS = {"fp32": "fp32", "fp16": "fp16", "fp8": "fp8", "int8": "int8", "k8v8": "int8", "fp4": "fp4", "q4_0": "q4_0"}
+HY4_KV_FORMATS = {"fp16": "fp16", "q8": "q8", "int8": "q8", "k8v8": "q8"}
+INKLING_KV_FORMATS = {"fp16": "fp16", "fp8": "fp8", "k8v8": "k8v8", "int8": "k8v8", "k8v4": "k8v4", "q4_0": "k8v4"}
+
+
 def install_own_path(a, family, gpu, hip, amd, cuda_tk, multi, port, ram, adopted):
     """Steps 2-7 for a family with its own engine path (OWN_PATH_FAMILIES: Qwen3.6-35B-A3B): the size, the context, the
     engine, the GGUF (pinned revision, size and SHA-256), the tokenizer from the GGUF, the config and the start
@@ -10252,9 +10261,11 @@ def install_own_path(a, family, gpu, hip, amd, cuda_tk, multi, port, ram, adopte
     if a.rope_scaling or a.rope_scale or a.resident_budget_gib is not None or a.low_ram not in (None, "auto"):
         warn(f"--rope-scaling / --resident-budget-gib / --low-ram are Flash-Next settings: {fam['title']} "
              "does not use them")
-    kv = a.kv if a.kv in ("fp32", "fp16", "fp8", "fp4") else None   # q36's own --kv widths; Flash-Next's int8/q4_0/k8v4 do not apply here
+    # strata-q36's own cache widths: fp32 (default), fp16, fp8/int8 (a quarter) and fp4/q4_0 (an eighth, rotated; its head_dim is 256).
+    # The Flash-Next words the person knows (int8, q4_0) are the engine's own aliases; k8v8 is int8, k8v4 has no per-head split here.
+    kv = Q36_KV_FORMATS.get(str(a.kv or "").strip().lower())
     if a.kv and kv is None:
-        warn(f"--kv {a.kv} is a Flash-Next memory format: {fam['title']} takes fp32, fp16, fp8 or fp4 - kept at its default (fp32)")
+        warn(f"--kv {a.kv} is not a {fam['title']} memory format: it takes fp32, fp16, fp8/int8 or fp4/q4_0 (no K8/V4 split) - kept at its default (fp32)")
     folder = Path(a.gguf_dir) if a.gguf_dir else Path(a.models_dir) / tag
     published = fam["file"].format(q=model)           # the published file's name: its pinned size and SHA-256
     gguf = folder / published
@@ -11227,8 +11238,12 @@ def install_hy4_flash(a, family, gpu, hip, amd, cuda_tk, multi, port, ram, adopt
              f"({hy4_fit.recommend(vram_gib, ram_gib, unified, ctx, vision, extra_vram_gib=extra_vram_gib)['build']} fits better)")
     ok(f"context: {ctx} tokens")
     ok("images: " + ("on (the Vision file is downloaded; the engine reads pictures once it supports them)" if vision else "off"))
-    if a.rope_scaling or a.rope_scale or a.kv or a.resident_budget_gib is not None or a.low_ram not in (None, "auto"):
-        warn(f"--rope-scaling / --kv / --resident-budget-gib / --low-ram are Flash-Next settings: {fam['title']} does not use them")
+    if a.rope_scaling or a.rope_scale or a.resident_budget_gib is not None or a.low_ram not in (None, "auto"):
+        warn(f"--rope-scaling / --resident-budget-gib / --low-ram are Flash-Next settings: {fam['title']} does not use them")
+    # strata-hy4's MLA cache: lossless fp16 by default, or INT8 (Q8, 656 B a slot against 1152: about 780 MiB saved at 128K). There is no 4-bit cache for it (int4 unsupported).
+    kv = HY4_KV_FORMATS.get(str(a.kv or "").strip().lower())
+    if a.kv and kv is None:
+        warn(f"--kv {a.kv} is not a {fam['title']} memory format: Hy4-Flash's cache is fp16 or INT8 (there is no 4-bit cache for it) - kept at its default (fp16)")
     folder = hy4_folder(a)
     own = bool(getattr(a, "gguf_dir", None))
     local_native = hy4_local_native(a, model) if own else None      # the person's own .strata (a fine-tune or another build): used as it is, never hash-checked
@@ -11285,6 +11300,9 @@ def install_hy4_flash(a, family, gpu, hip, amd, cuda_tk, multi, port, ram, adopt
 
     step(7, "writing the start script")
     args = ["--native", str(paths[files[0]]), "--engram", str(engram), "--max-context", str(ctx), "--session-reuse", "1"]   # the engine reuses a conversation's longest common prefix
+    if kv:
+        args += ["--kv", kv]                                          # --kv q8: the INT8 MLA cache (the engine's HY4_KV_Q8); fp16 is the engine's default, left implicit
+        ok(f"KV cache: --kv {kv}")
     if vision:                                         # the Vision shard: the engine reads pictures with it once it supports them (serve leaves the option out until the engine says images=1)
         args += ["--vision", str(paths[hy4_family.VISION_FILE])]
     use_layer_split = len(multi_cards) >= 2 and hy4_fit.should_layer_split(multi_cards, windows=WIN)
@@ -11641,7 +11659,7 @@ def inkling_plan_kv(a, backend) -> dict:
     --kv fp8 start); no choice, or another backend, leaves the planner's own rule (the other backends' plans are the ones they always were)."""
     if backend != "hip":
         return {}
-    asked = str(getattr(a, "kv", None) or "").strip().lower()
+    asked = INKLING_KV_FORMATS.get(str(getattr(a, "kv", None) or "").strip().lower())
     if asked in ("fp8", "k8v8", "k8v4"):                  # setup turns k8v8 / k8v4 into fp8 on HIP (below)
         return {"fp8_kv": True}
     if asked == "fp16":
@@ -12004,7 +12022,7 @@ def install_inkling2(a, family, gpu, hip, amd, cuda_tk, multi, port, ram, adopte
     with custom_build(inkling_fit, model, a) as fit_build:
         placed = inkling_fit.place(fit_build, vram_gib, ram_gib, unified, ctx, bool(vision and vision_path is not None), parallel=par, dspark=(drafting_mode != "off"), **{**plan_extra, "backend": ink_backend, **inkling_plan_kv(a, ink_backend)})
     args = ["--native", str(model_file), "--max-context", str(ctx)]
-    kv_asked = str(getattr(a, "kv", None) or "").strip().lower()
+    kv_asked = INKLING_KV_FORMATS.get(str(getattr(a, "kv", None) or "").strip().lower())
     if kv_asked in ("fp16", "fp8", "k8v8", "k8v4"):
         if ink_backend in ("hip", "metal", "sycl") and kv_asked in ("k8v4", "k8v8"):
             warn(f"--kv {kv_asked} is not supported for {fam['title']} on {ink_backend}; using --kv fp8 instead")

@@ -101,11 +101,12 @@ test('the strings of the GGUF versions are in all ten languages with the same pl
   assert.match(src('src/lib/native-catalog.ts'), /Q4_K_M_MTP_Q8_0:'Full model'/);
 });
 
-test('the Models page shows the GGUF RAM warning and its own Context memory choice (INT8 or FP16)', () => {
+test('the Models page shows the GGUF RAM warning and the Hy4-Flash Context memory choice (INT8 or FP16)', () => {
   const models = src('src/components/NativeModels.tsx');
   assert.match(models, /const isGgufSelected = selectedFamily\?\.family === HY4_FAMILY && selectedSize\?\.format === 'gguf'/);
-  assert.match(models, /\{tr\(isGgufSelected \? <div className="native-field-grid" data-single><label className="input-field"><span>\{tr\("Context memory"\)\}<\/span><Select ariaLabel=\{tr\("Context memory"\)\} value=\{kv === 'fp16' \? 'fp16' : 'int8'\} options=\{KV_GGUF_CHOICES/);
-  assert.equal(models.split('ariaLabel={tr("Native KV format")}').length, 2, 'the Flash-Next select is still the only one of its kind');
+  assert.match(src('src/lib/native-catalog.ts'), /group===HY4_FAMILY\?\['int8','fp16'\]/, 'the Hy4-Flash formats: INT8 (the engine q8 MLA cache) or FP16, no 4-bit');
+  assert.match(models, /options=\{kvOptions\.map\(/, 'one select, drawn from the family format list');
+  assert.equal(models.split('ariaLabel={tr("Native KV format")}').length, 2, 'the KV select is the only one of its kind');
   assert.match(models, /selectedSize\?\.hy4\?\.fit\?\.level === 'tight'/);
   assert.match(models, /This build wants about \{0\} GB of RAM and this PC has \{1\} GB/);
 });

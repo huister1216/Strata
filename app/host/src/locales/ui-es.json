@@ -47,5 +47,7 @@
  "ui46": "Omitir esta pregunta y dejar que el asistente continúe",
  "ui47": "Omitiendo…",
  "ui48": "Enviando…",
- "ui49": "Responde la pregunta de arriba para continuar…"
+ "ui49": "Responde la pregunta de arriba para continuar…",
+ "ui50": "FP16 es exacto y usa más memoria que FP8 para la memoria de la conversación.",
+ "ui51": "FP8 es de 8 bits: la mitad de memoria que FP16, el formato habitual de este modelo."
 }

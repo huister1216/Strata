@@ -15,8 +15,6 @@ export const PICTURE_FETCH_FAMILIES = ['qwen', 'coder', 'unsloth', 'gyro', 'swif
 export const fetchesPictures = (version: { sourceFamily?: string } | undefined, packaged: boolean | undefined) => !!version && packaged === true && PICTURE_FETCH_FAMILIES.includes(version.sourceFamily ?? '');
 /** The one line that says how a version differs from its neighbours (the three NVFP4 versions); empty for the rest. */
 export const versionNote=(model:string)=>{const nv=nvfp4Version(model);return nv?tr(nv.note):'';};
-/** Whether a display group has a KV-format choice (the Models screen's "Context memory"): Qwen3.6-35B-A3B has none, its engine path ignores --kv and
- *  setup records no format for it, so the select is not shown there (#5919, owner's decision). Every other group keeps it. */
 /** Inkling-2-Mini display order: primary 3 builds first (SQ-20, GSQ-RCO IQ3_S, UD-Q4_K_XL), then remaining Strata packs (SQ-15, SQ-10) folded under More versions; legacy quants only while installed, last. */
 const INKLING_ORDER=['SQ-20','GSQ-RCO-IQ3_S','UD-Q4_K_XL','SQ-15','SQ-10'];
 export const INKLING_PRIMARY_MODELS=['SQ-20','GSQ-RCO-IQ3_S','UD-Q4_K_XL'] as const;
@@ -30,7 +28,6 @@ export function orderQwen36Sizes<T extends {model:string;sourceFamily?:string;cu
  const rank=(s:T)=>{if(s.custom)return 10;if(s.sourceFamily===ORNITH_FAMILY)return 2;return /^UD-Q4_K_XL$/i.test(s.model)?0:1;};
  return sizes.map((s,i)=>({s,i})).sort((a,b)=>rank(a.s)-rank(b.s)||a.i-b.i).map(x=>x.s);
 }
-export const hasKvChoice=(group?:string)=>group!=='qwen3.6'&&group!==ORNITH_FAMILY&&!isNativeStrataFamily(group);
 /** Ornith-1.5-35B-A3B (setup.py OWN_PATH_FAMILIES['ornith'], the Qwen3.6 engine path): listed inside Qwen3.6-35B-A3B's version dropdown after Qwen3.6's own quants (with UD-Q4_K_XL first). */
 export const ORNITH_FAMILY='ornith';
 const isOrnithFamily=(family:{family:string;title?:string})=>family.family===ORNITH_FAMILY||/ornith/i.test(family.title??'');
@@ -42,6 +39,12 @@ export const INKLING_FAMILY='inkling-2-mini';
 export const LING_FAMILY='ling-3.2-air';
 /** The groups that run on their own native `.strata` program (host: server/native-strata.mjs): Hy4-Flash, Inkling-2-Mini, Ling-3.2-Air. */
 export const isNativeStrataFamily=(group?:string)=>group===HY4_FAMILY||group===INKLING_FAMILY||group===LING_FAMILY;
+/** Whether a display group has a KV-format choice (the Models screen's "Context memory"): every group except Ling-3.2-Air, whose engine (strata-ling32) parses no --kv at all.
+ *  The other engine paths take a small cache too (#3303): strata-q36 INT8 and rotated Q4 (engine/src/qwen35/q36_engine.cu), strata-hy4 an INT8 MLA cache (656 B a slot against fp16's 1152),
+ *  strata-inkling FP8 and the K8/V8 and K8/V4 caches (FP8 on the backends without them; the app offers the formats every card takes: FP16 and FP8). */
+export const hasKvChoice=(group?:string)=>group!==LING_FAMILY;
+/** The cache formats to show for a display group, in the words setup maps to what that family's engine parses (setup.py Q36_/HY4_/INKLING_KV_FORMATS). */
+export const kvChoices=(group?:string)=>group===HY4_FAMILY?['int8','fp16']:group==='qwen3.6'||group===ORNITH_FAMILY?['int8','q4_0']:group===INKLING_FAMILY?['fp16','fp8']:['int8','q4_0','k8v4'];
 /** Display groups are distinct from the engine's installation family IDs. */
 export function nativeCatalogModels(families:NativeFamily[],installed?:readonly CustomRow[]|null):CatalogModel[]{
  // The person's own builds (installed rows with custom:true) are versions of their parent model, listed after the official ones.
