@@ -17,6 +17,7 @@ strata launch --stop
 ```
 
 `strata launch --help` lists every flag with examples. An unknown model or flag gets a plain message with the closest match.
+[CLI_JSON_OPTIONS.md](CLI_JSON_OPTIONS.md) lists every flag and every run-config setting in one table, model family by model family.
 
 ## Install (one line)
 
